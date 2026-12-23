@@ -8,6 +8,7 @@
   "dockerfile": "../Dockerfile",
   "buildTag": "latest",
   "output": "./output_schema.json",
+  "storages": { "dataset": "./dataset_schema.json" },
   "categories": ["DEVELOPER_TOOLS", "LEAD_GENERATION", "AI"],
   "seoTitle": "GitHub Repo Tech Stack & AI/MCP Signal Enricher | Apify",
   "seoDescription": "Batch-enrich GitHub repos with frameworks, AI/MCP adoption signals, CI/Docker hygiene, stars, activity status, and health scores. $1.00 per 1,000 repos."

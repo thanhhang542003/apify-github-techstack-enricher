@@ -1,0 +1,98 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "additionalProperties": true,
+    "properties": {
+      "repo": {
+        "type": "string",
+        "description": "Normalized GitHub repository slug (owner/repo)."
+      },
+      "status": {
+        "type": "string",
+        "description": "Enrichment status ('ok' or 'error')."
+      },
+      "url": {
+        "type": "string",
+        "description": "Public GitHub repository URL."
+      },
+      "stars": {
+        "type": "integer",
+        "description": "GitHub stargazer count."
+      },
+      "forks": {
+        "type": "integer",
+        "description": "GitHub fork count."
+      },
+      "primaryLanguage": {
+        "type": ["string", "null"],
+        "description": "Primary repository programming language."
+      },
+      "license": {
+        "type": ["string", "null"],
+        "description": "SPDX license identifier when declared."
+      },
+      "frameworks": {
+        "type": "array",
+        "description": "Detected frameworks, AI SDKs, MCP, Docker, and CI technologies."
+      },
+      "hasMcpSignal": {
+        "type": "boolean",
+        "description": "True if MCP configuration or MCP SDK dependencies were detected."
+      },
+      "activityStatus": {
+        "type": "string",
+        "description": "Repository maintenance activity (active, maintained, stale, archived)."
+      },
+      "healthScore": {
+        "type": "integer",
+        "description": "Repository hygiene and activity score (0-100)."
+      },
+      "healthGrade": {
+        "type": "string",
+        "description": "Repository health letter grade (A-F)."
+      },
+      "error": {
+        "type": "string",
+        "description": "Error detail when status is 'error' (never billed)."
+      },
+      "fetchedAt": {
+        "type": "string",
+        "description": "UTC timestamp when the repository was enriched."
+      }
+    }
+  },
+  "views": {
+    "overview": {
+      "title": "GitHub Tech-Stack Overview",
+      "transformation": {
+        "fields": [
+          "status",
+          "repo",
+          "url",
+          "stars",
+          "primaryLanguage",
+          "hasMcpSignal",
+          "activityStatus",
+          "healthGrade",
+          "healthScore"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "status": { "label": "Status", "format": "text" },
+          "repo": { "label": "Repository", "format": "text" },
+          "url": { "label": "Link", "format": "link" },
+          "stars": { "label": "Stars", "format": "number" },
+          "primaryLanguage": { "label": "Language", "format": "text" },
+          "hasMcpSignal": { "label": "MCP", "format": "text" },
+          "activityStatus": { "label": "Activity", "format": "text" },
+          "healthGrade": { "label": "Grade", "format": "text" },
+          "healthScore": { "label": "Score", "format": "number" }
+        }
+      }
+    }
+  }
+}
