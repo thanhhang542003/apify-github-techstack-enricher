@@ -1,0 +1,11 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "GitHub Tech-Stack Enricher Output",
+  "properties": {
+    "dataset": {
+      "type": "string",
+      "title": "Enriched GitHub Repositories",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    }
+  }
+}

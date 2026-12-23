@@ -1,0 +1,40 @@
+{
+  "title": "GitHub Tech-Stack Enricher Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "repos": {
+      "title": "GitHub Repositories (owner/repo)",
+      "type": "array",
+      "description": "List of public GitHub repositories in owner/repo format (or full github.com URLs).",
+      "editor": "stringList",
+      "default": ["modelcontextprotocol/servers", "apify/apify-sdk-python"],
+      "prefill": ["modelcontextprotocol/servers", "apify/apify-sdk-python"]
+    },
+    "maxRepos": {
+      "title": "Max Repositories",
+      "type": "integer",
+      "description": "Maximum number of repositories to enrich per run (1-500).",
+      "default": 50,
+      "prefill": 10,
+      "minimum": 1,
+      "maximum": 500,
+      "editor": "number"
+    },
+    "includeManifestDeps": {
+      "title": "Inspect Manifest Dependencies (package.json / pyproject.toml)",
+      "type": "boolean",
+      "description": "Fetch root package.json / pyproject.toml (capped) to detect React, Next.js, FastAPI, LangChain, OpenAI, MCP SDK, etc.",
+      "default": true,
+      "prefill": true,
+      "editor": "checkbox"
+    },
+    "githubToken": {
+      "title": "Optional GitHub Token (Higher Rate Limits)",
+      "type": "string",
+      "description": "Optional GitHub PAT for 5,000 req/hr instead of unauthenticated 60 req/hr.",
+      "isSecret": true,
+      "editor": "textfield"
+    }
+  }
+}

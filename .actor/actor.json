@@ -1,0 +1,14 @@
+{
+  "actorSpecification": 1,
+  "name": "github-techstack-enricher",
+  "title": "GitHub Repo Tech-Stack, MCP & Health Enricher",
+  "description": "Enrich lists of public GitHub repositories (owner/repo) with stars, forks, open issues, license, languages, framework/AI/MCP/Docker/CI stack signals, activity status, and A-F health score. Lightweight Python HTTP runtime - $1.00 per 1,000 repos.",
+  "version": "1.0",
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "buildTag": "latest",
+  "output": "./output_schema.json",
+  "categories": ["DEVELOPER_TOOLS", "LEAD_GENERATION", "AI"],
+  "seoTitle": "GitHub Repo Tech Stack & AI/MCP Signal Enricher | Apify",
+  "seoDescription": "Batch-enrich GitHub repos with frameworks, AI/MCP adoption signals, CI/Docker hygiene, stars, activity status, and health scores. $1.00 per 1,000 repos."
+}
