@@ -55,6 +55,61 @@ class TestTechstackEnricher(unittest.TestCase):
         self.assertIn("FastAPI", out["frameworks"])
         self.assertIn("Docker", out["frameworks"])
 
+    def test_raw_manifest_fetch_and_rate_limit_no_charge(self):
+        import asyncio, sys, types
+        from unittest.mock import patch
+
+        calls = []
+        def fake_json(url, token=""):
+            calls.append(url)
+            if url.endswith("/repos/acme/raw-app"):
+                return 200, {
+                    "full_name": "acme/raw-app", "default_branch": "main",
+                    "language": "Python", "license": {"spdx_id": "MIT"}, "archived": False,
+                }
+            if url.endswith("/contents"):
+                return 200, [{"name": "README.md"}, {"name": "pyproject.toml"}]
+            if url.endswith("/languages"):
+                return 200, {"Python": 5000}
+            raise AssertionError(f"Should not call REST contents for manifest: {url}")
+
+        raw_calls = []
+        def fake_text(url):
+            raw_calls.append(url)
+            return 200, '[project]\ndependencies = ["fastmcp>=0.4", "pydantic"]'
+
+        out = enrich_repo("acme/raw-app", fetch_json=fake_json, fetch_text=fake_text)
+        self.assertEqual(out["status"], "ok")
+        self.assertIn("FastMCP", out["frameworks"])
+        self.assertTrue(raw_calls[0].startswith("https://raw.githubusercontent.com/acme/raw-app/main/"))
+        self.assertEqual(len(calls), 3)
+
+        rl = enrich_repo("acme/limited", fetch_json=lambda u, t="": (403, None))
+        self.assertEqual(rl["status"], "error")
+        self.assertTrue(rl["rateLimited"])
+
+        # Verify Actor.charge is skipped on error items
+        charged_events = []
+        pushed = []
+        fake_apify = types.ModuleType("apify")
+        class FakeActor:
+            log = types.SimpleNamespace(info=lambda *a: None, warning=lambda *a: None)
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def get_input(self): return {"repos": ["acme/ok", "acme/err"]}
+            async def push_data(self, item): pushed.append(item)
+            async def charge(self, event_name, count=1):
+                charged_events.append((event_name, count))
+                return types.SimpleNamespace(event_charge_limit_reached=False)
+        fake_apify.Actor = FakeActor()
+        with patch.dict(sys.modules, {"apify": fake_apify}):
+            sys.modules.pop("src.main", None)
+            import src.main as m
+            with patch.object(m, "run_enricher_job", return_value=[{"status": "ok"}, {"status": "error"}]):
+                asyncio.run(m.main())
+        self.assertEqual(len(pushed), 2)
+        self.assertEqual(charged_events, [("repo-enriched", 1)])
+
 
 if __name__ == "__main__":
     unittest.main()

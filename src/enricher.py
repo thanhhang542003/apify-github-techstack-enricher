@@ -71,6 +71,22 @@ def _default_fetch_json(url: str, token: str = "", timeout: int = 10) -> tuple[i
         return 502, None
 
 
+def _default_fetch_text(url: str, timeout: int = 10) -> tuple[int, str | None]:
+    headers = {
+        "User-Agent": "ApifyGitHubTechstackEnricher/1.0 (+https://apify.com/toanhang0504)",
+        "Accept": "text/plain,*/*;q=0.5",
+    }
+    req = Request(url, headers=headers)
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            raw = resp.read(256 * 1024)
+            return resp.status, raw.decode("utf-8", errors="replace")
+    except HTTPError as exc:
+        return exc.code, None
+    except (URLError, TimeoutError, OSError):
+        return 502, None
+
+
 def detect_frameworks_from_manifest(text: str) -> list[str]:
     low = str(text or "").lower()
     found: list[str] = []
@@ -130,22 +146,36 @@ def enrich_repo(
     token: str = "",
     include_manifests: bool = True,
     fetch_json: Callable[[str, str], tuple[int, Any]] | None = None,
+    fetch_text: Callable[[str], tuple[int, str | None]] | None = None,
 ) -> dict[str, Any]:
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     slug = normalize_repo_slug(raw_repo)
     if not slug:
         return {"input": raw_repo, "status": "error", "error": "Invalid owner/repo format", "fetchedAt": now_iso}
 
+    custom_json = fetch_json is not None
     fn = fetch_json or (lambda u, t: _default_fetch_json(u, t))
+    tfn = fetch_text or (None if custom_json else _default_fetch_text)
     base = f"https://api.github.com/repos/{slug}"
     code, meta = fn(base, token)
+    if code == 403:
+        return {
+            "repo": slug,
+            "status": "error",
+            "rateLimited": True,
+            "error": "GitHub API HTTP 403 (rate limit - pass githubToken for 5,000 req/hr)",
+            "fetchedAt": now_iso,
+        }
     if code != 200 or not isinstance(meta, dict):
         return {"repo": slug, "status": "error", "error": f"GitHub API HTTP {code}", "fetchedAt": now_iso}
 
-    _, contents = fn(f"{base}/contents", token)
-    entries = {str(e.get("name") or "").lower() for e in contents} if isinstance(contents, list) else set()
-    _, langs_raw = fn(f"{base}/languages", token)
-    languages = list(langs_raw.keys())[:10] if isinstance(langs_raw, dict) else ([meta["language"]] if meta.get("language") else [])
+    c_code, contents = fn(f"{base}/contents", token)
+    entries = {str(e.get("name") or "").lower() for e in contents} if (c_code == 200 and isinstance(contents, list)) else set()
+    if c_code == 403:
+        languages = [meta["language"]] if meta.get("language") else []
+    else:
+        l_code, langs_raw = fn(f"{base}/languages", token)
+        languages = list(langs_raw.keys())[:10] if (l_code == 200 and isinstance(langs_raw, dict)) else ([meta["language"]] if meta.get("language") else [])
 
     signals = {
         "readme": any(n.startswith("readme") for n in entries),
@@ -163,10 +193,18 @@ def enrich_repo(
         "bun": any(n in entries for n in ("bun.lock", "bun.lockb", "bunfig.toml")),
     }
 
+    default_branch = str(meta.get("default_branch") or "main").strip() or "main"
     frameworks: set[str] = set()
     if include_manifests:
         for mf in ("package.json", "pyproject.toml", "requirements.txt"):
-            if mf in entries:
+            if mf not in entries:
+                continue
+            if tfn is not None:
+                # Zero GitHub REST API quota cost via raw.githubusercontent.com
+                rc, text_body = tfn(f"https://raw.githubusercontent.com/{slug}/{default_branch}/{mf}")
+                if rc == 200 and text_body:
+                    frameworks.update(detect_frameworks_from_manifest(text_body[:50000]))
+            else:
                 mc, mdata = fn(f"{base}/contents/{mf}", token)
                 if mc == 200 and isinstance(mdata, dict) and mdata.get("content"):
                     try:
@@ -233,6 +271,7 @@ def run_enricher_job(actor_input: dict[str, Any]) -> list[dict[str, Any]]:
 
     seen: set[str] = set()
     items: list[dict[str, Any]] = []
+    consec_403 = 0
     for raw in list(repos):
         if len(items) >= max_repos:
             break
@@ -240,5 +279,19 @@ def run_enricher_job(actor_input: dict[str, Any]) -> list[dict[str, Any]]:
         if slug.lower() in seen:
             continue
         seen.add(slug.lower())
-        items.append(enrich_repo(raw, token=token, include_manifests=include_manifests))
+        if consec_403 >= 2:
+            items.append({
+                "repo": slug,
+                "status": "error",
+                "rateLimited": True,
+                "error": "Stopped early after consecutive GitHub API 403 rate limits - pass githubToken",
+                "fetchedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            })
+            continue
+        rec = enrich_repo(raw, token=token, include_manifests=include_manifests)
+        if rec.get("rateLimited"):
+            consec_403 += 1
+        else:
+            consec_403 = 0
+        items.append(rec)
     return items
